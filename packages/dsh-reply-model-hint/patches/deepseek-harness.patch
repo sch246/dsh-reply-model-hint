@@ -1,66 +1,203 @@
+diff --git a/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.i18n.yaml b/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.i18n.yaml
+new file mode 100644
+index 0000000000..7e0dcb617e
+--- /dev/null
++++ b/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.i18n.yaml
+@@ -0,0 +1,2 @@
++2026-09-14-closing-assistant-stats-slot.md: b11141c9ce0df657139b54e68a823dd61662dcb3
++2026-09-14-closing-assistant-stats-slot.zh.md: d9593d304f3e7a13bd3a7e34dcede6ef9f91b044
+diff --git a/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.md b/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.md
+new file mode 100644
+index 0000000000..b11141c9ce
+--- /dev/null
++++ b/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.md
+@@ -0,0 +1,23 @@
++# Agent Note: Closing Assistant statistics slot
++
++Status: implemented
++
++## Problem
++
++Completed-Turn statistics have no additive location between assistant actions and the shipped usage/duration controls. A display extension also needs the model of the closing reply, which can differ from the provider/model routes of billed attempts.
++
++## Decision
++
++Chat owns `conversation.chat.turn-stats`, a Session-scoped list inside the statistics cluster before usage and duration. The owner passes the same closing `AssistantMessageNode` selected by Turn Tail. Chat's Assistant projection fills its existing `provenance` fields directly from durable `assistant/message.source`; synthetic interruption prefixes carry no provenance.
++
++The external consumer owns its pill and styling. It does not fold a parallel reply-model Context, aggregate usage, or replace Turn Tail. Slot declaration and registrations follow their existing effect lifetimes.
++
++## Alternatives considered
++
++**Assistant actions or whole-tail replacement.** Assistant actions sit outside the statistics cluster; replacing the tail would duplicate the shipped usage, timing, and footer behavior.
++
++**Use billed routes or a plugin-owned event fold.** Billed routes include retries and unsuccessful attempts. A separate fold would have to reproduce Chat's closing-Assistant selection and could attach an earlier model to a synthetic interrupted prefix.
++
++## Consequences
++
++An empty slot preserves the stock row. Consumers can omit unknown provenance without selecting a current composer model or another attempt. Targeted declarations, bundles, and private presenter/render checks establish mechanical wiring; cold-browser placement, hover geometry, narrow layout, and removal remain deployment observations.
+diff --git a/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.zh.md b/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.zh.md
+new file mode 100644
+index 0000000000..d9593d304f
+--- /dev/null
++++ b/.agents/notes/implemented/architecture/2026-09-14-closing-assistant-stats-slot.zh.md
+@@ -0,0 +1,23 @@
++# Agent Note: 收尾 Assistant 统计插槽
++
++Status: implemented
++
++## 问题
++
++已完成轮次的统计区在 Assistant 操作与原有用量／用时控件之间缺少增量扩展位置。显示扩展还需要收尾回复的模型，而它可能不同于计费尝试的 provider/model 路由。
++
++## 决策
++
++Chat 拥有 `conversation.chat.turn-stats`，这是统计区内、用量和用时之前的 Session 作用域列表。属主传递 Turn Tail 选定的同一个收尾 `AssistantMessageNode`。Chat 的 Assistant 投影直接用持久化 `assistant/message.source` 填充现有 `provenance` 字段；合成的中断前缀不携带来源。
++
++外部消费者拥有自己的 pill 和样式。它不折叠平行的 reply-model Context，不聚合用量，也不替换 Turn Tail。插槽声明和注册沿用现有 effect 生命周期。
++
++## 考虑过的替代方案
++
++**Assistant 操作或整个 tail 替换。** Assistant 操作位于统计区之外；替换 tail 会重复原有用量、计时和页脚行为。
++
++**使用计费路由或插件自有事件折叠。** 计费路由包括重试和失败尝试。独立折叠需要复现 Chat 的收尾 Assistant 选择，还可能把较早模型标到合成的中断前缀上。
++
++## 后果
++
++空插槽保留原有统计行。消费者可省略未知来源，不选择当前 composer 模型或其他尝试。目标声明、bundle 和私有 presenter/render 检查确立机械接线；冷浏览器位置、悬停几何、窄布局和移除仍需部署观察。
+diff --git a/packages/client/ui-chat/README.i18n.yaml b/packages/client/ui-chat/README.i18n.yaml
+index 2c5c3fda05..e855fc7ce1 100644
+--- a/packages/client/ui-chat/README.i18n.yaml
++++ b/packages/client/ui-chat/README.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write packages/client/ui-chat/README.md
+-README.md: 2333739f2827eb673525b9f00547d12e8d343888
+-README.zh.md: 0de859abfcfac1679d605cf4447a2f4ac2312f5d
++README.md: fb8aedc03750ac74367a8bfc5f6935642bbeeda4
++README.zh.md: 2e30ccd7b90f98b4676a7c448c9f50736cce9e89
+diff --git a/packages/client/ui-chat/README.md b/packages/client/ui-chat/README.md
+index 2333739f28..fb8aedc037 100644
+--- a/packages/client/ui-chat/README.md
++++ b/packages/client/ui-chat/README.md
+@@ -46,6 +46,8 @@ A completed Turn shows an expandable usage row only when the loaded window inclu
+
+ The completed-turn action footer starts 20px below the preceding prose or extension content.
+
++The additive `conversation.chat.turn-stats` list renders inside the stock statistics row before usage and duration. Its `closing` owner is the footer-selected Assistant; durable messages carry provider/model provenance from `assistant/message.source`, while synthetic interruption prefixes omit it. Usage routes describe all billed attempts and do not identify that closing reply. An empty list preserves the stock row.
++
+ -----
+
+ <a id="turn-process-folding"></a>
+diff --git a/packages/client/ui-chat/README.zh.md b/packages/client/ui-chat/README.zh.md
+index 0de859abfc..2e30ccd7b9 100644
+--- a/packages/client/ui-chat/README.zh.md
++++ b/packages/client/ui-chat/README.zh.md
+@@ -48,6 +48,8 @@ kind: "package-reference"
+
+ 已完成轮次的操作页脚位于前方正文或扩展内容下方 20px。
+
++增量式 `conversation.chat.turn-stats` 列表渲染于原有统计行内、用量和用时之前。其 `closing` 属主是页脚选定的 Assistant；持久化消息携带来自 `assistant/message.source` 的 provider/model 来源，而合成的中断前缀省略来源。用量路由描述所有计费尝试，不能代表该收尾回复。列表为空时保留原有统计行。
++
+ -----
+
+ <a id="turn-process-folding"></a>
 diff --git a/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx b/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx
-index 36c76b7c26..2d7cb1007f 100644
+index 36c76b7c26..5f097c6bf5 100644
 --- a/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx
 +++ b/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx
 @@ -7,7 +7,7 @@ import { assistantText } from './turn-assistant.ts'
  import css from './TurnTailNodeView.module.css'
- 
+
  type TurnTailNodeViewProps = ChatNodeViewProps<'turn-tail'>
 -  & PropsRenderSlots<'conversation.chat.turnTail' | 'conversation.chat.assistant-actions'>
 +  & PropsRenderSlots<'conversation.chat.turnTail' | 'conversation.chat.assistant-actions' | 'conversation.chat.turn-stats'>
- 
+
  /** Turn-local actions and feature tail over the Location index, independent of Assistant placement. */
  export const TurnTailNodeView = memo(function TurnTailNodeView({
-@@ -34,6 +34,9 @@ export const TurnTailNodeView = memo(function TurnTailNodeView({
-   const assistantActions = messageId === undefined
-     ? null
-     : renderSlot('conversation.chat.assistant-actions', { messageId })
-+  // @meta-intent:begin dsh-reply-model-hint turn-stats-render
-+  const turnStats = renderSlot('conversation.chat.turn-stats', owner)
-+  // @meta-intent:end dsh-reply-model-hint turn-stats-render
-   return (
-     <div
-       className={css.root}
-@@ -51,6 +54,7 @@ export const TurnTailNodeView = memo(function TurnTailNodeView({
+@@ -51,6 +51,7 @@ export const TurnTailNodeView = memo(function TurnTailNodeView({
          extraActions={assistantActions}
          usageAction={(
            <>
-+            {turnStats}
++            {renderSlot('conversation.chat.turn-stats', { closing: closing.finalNode })}
              {data.tokenUsage !== undefined && <TurnUsagePanel usage={data.tokenUsage} t={t} />}
              {runMs !== undefined && (
                <TurnTimePanel
 diff --git a/packages/client/ui-chat/src/client/chat/register-node-renderers.ts b/packages/client/ui-chat/src/client/chat/register-node-renderers.ts
-index e58ec4a9ad..7b17f8147e 100644
+index e58ec4a9ad..03abe34155 100644
 --- a/packages/client/ui-chat/src/client/chat/register-node-renderers.ts
 +++ b/packages/client/ui-chat/src/client/chat/register-node-renderers.ts
-@@ -50,6 +50,9 @@ export function registerChatNodeRenderers(ctx: Context): void {
+@@ -50,6 +50,7 @@ export function registerChatNodeRenderers(ctx: Context): void {
      children: {
        'conversation.chat.turnTail': { kind: 'chain', scope: 'session' },
        'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
-+      // @meta-intent:begin dsh-reply-model-hint turn-stats-child
 +      'conversation.chat.turn-stats': { kind: 'list', scope: 'session' },
-+      // @meta-intent:end dsh-reply-model-hint turn-stats-child
      },
    }, TurnTailNodeView))
    ctx.slots.inject('conversation.chat.node', () => ctx.slots.register(
 diff --git a/packages/client/ui-chat/src/client/contract/slots.ts b/packages/client/ui-chat/src/client/contract/slots.ts
-index 307d8f703b..3a8bde4626 100644
+index fa02cc4092..a3e8deaef7 100644
 --- a/packages/client/ui-chat/src/client/contract/slots.ts
 +++ b/packages/client/ui-chat/src/client/contract/slots.ts
-@@ -200,6 +200,16 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
+@@ -2,7 +2,7 @@
+ import type { MessageId } from '@deepseek-ai/dsh-llm/brand'
+ import type { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
+ import type {
+-  CommandNode, CompactionSummaryNode, ConversationLocationDataStore, ConversationTurnDataMap,
++  AssistantMessageNode, CommandNode, CompactionSummaryNode, ConversationLocationDataStore, ConversationTurnDataMap,
+   MessageImageLoader, MessageImagesOwnerProps, RenderMessageImages, TurnLocation,
+ } from '@deepseek-ai/dsh-client-ui-conversation/client'
+ import type {
+@@ -48,6 +48,11 @@ export interface AssistantActionOwnerProps {
+   messageId: MessageId
+ }
+
++/** Closing Assistant selected by the completed-Turn footer, not a billed attempt. */
++export interface TurnStatsOwnerProps {
++  readonly closing: AssistantMessageNode
++}
++
+ /** Optional prose file-mention provider consumed by Chat. */
+ export interface ChatFileMentions {
+   /**
+@@ -215,5 +220,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       * that entry. With no entries, the standard action row remains unchanged.
       */
      'conversation.chat.assistant-actions': { kind: 'list'; scope: 'session'; owner: AssistantActionOwnerProps }
-+    // @meta-intent:begin dsh-reply-model-hint turn-stats-slot
 +    /**
-+     * Ordered turn-stat pills seated before the shipped usage/time triggers in
-+     * the completed-Turn IconActions row. Each entry receives the Turn, closing
-+     * sequence, and file opener. A fresh `id` adds a pill and reusing one
-+     * replaces that entry. With no entries, the shipped usage/time row remains
-+     * unchanged.
++     * Ordered additions inside the stock statistics row, before usage and time.
++     * The closing Assistant carries durable message provenance when available;
++     * synthetic interruption prefixes have no provenance. A fresh id adds an
++     * entry; an empty list leaves the stock statistics unchanged.
 +     */
-+    'conversation.chat.turn-stats': { kind: 'list', scope: 'session', owner: TurnTailOwnerProps }
-+    // @meta-intent:end dsh-reply-model-hint turn-stats-slot
-     /**
-      * Whole details-panel body for the selected Tool call. The component receives
-      * the running or settled block and optional workspace root. A registration
++    'conversation.chat.turn-stats': { kind: 'list'; scope: 'session'; owner: TurnStatsOwnerProps }
+   }
+ }
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/assistant.ts b/packages/client/ui-chat/src/client/conversation-nodes/assistant.ts
+index 41093124a8..630690df93 100644
+--- a/packages/client/ui-chat/src/client/conversation-nodes/assistant.ts
++++ b/packages/client/ui-chat/src/client/conversation-nodes/assistant.ts
+@@ -204,6 +204,10 @@ function finalNode(
+       step: state.step,
+       blocks: toAssistantBlocks(event.data.message.content),
+       usage: event.data.usage,
++      provenance: {
++        provider: event.data.message.source.provider,
++        model: event.data.message.source.model,
++      },
+       timing: {
+         stepStartTime: context.start?.event.time ?? null,
+         firstTokenTime: state.firstTokenTime ?? null,
+diff --git a/packages/client/ui-chat/src/client/index.ts b/packages/client/ui-chat/src/client/index.ts
+index 450ce00fce..c2e7fc7069 100644
+--- a/packages/client/ui-chat/src/client/index.ts
++++ b/packages/client/ui-chat/src/client/index.ts
+@@ -34,7 +34,7 @@ export type {
+   AssistantActionOwnerProps, ChatFileMentions, ChatNodeOwnerProps, ChatNodeTurnDataInjected,
+   ChatNodeViewProps, ChatScrollPosition, ChatStore, ChatViewInjected, ChatViewSlotProps,
+   CommandRowOwnerProps, CommandRowProps, MessageImagesProps, OpenFileOptions,
+-  TurnProcessOwnerProps, TurnTailOwnerProps, UseChat, UseChatNodeTurnData,
++  TurnProcessOwnerProps, TurnStatsOwnerProps, TurnTailOwnerProps, UseChat, UseChatNodeTurnData,
+ } from './contract/slots.ts'
+ export type {
+   TurnProcessSpec,

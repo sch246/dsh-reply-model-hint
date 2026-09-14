@@ -34,38 +34,35 @@ function link(name, target, parent = path.join(root, 'node_modules')) {
   }
   fs.symlinkSync(target, destination, process.platform === 'win32' ? 'junction' : 'dir')
 }
-function linkPackage(directory) {
-  const file = path.join(directory, 'package.json')
-  if (!fs.existsSync(file)) return
-  const { name } = JSON.parse(fs.readFileSync(file, 'utf8'))
-  if (name?.startsWith('@deepseek-ai/')) link(name, directory)
-}
-for (const group of fs.readdirSync(path.join(checkout, 'packages'), { withFileTypes: true })) {
-  if (!group.isDirectory()) continue
-  const directory = path.join(checkout, 'packages', group.name)
-  for (const child of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (child.isDirectory()) linkPackage(path.join(directory, child.name))
-  }
-}
-for (const child of fs.readdirSync(path.join(checkout, 'vendor'), { withFileTypes: true })) {
-  if (child.isDirectory()) linkPackage(path.join(checkout, 'vendor', child.name))
-}
-if (fs.readFileSync(path.join(packageDir, 'tsconfig.json'), 'utf8').includes('./harness/')) link('harness', checkout, packageDir)
 const dependencies = path.join(root, 'node_modules')
-const compiler = path.join(dependencies, 'typescript/bin/tsc')
-if (!fs.existsSync(compiler)) throw new Error('Install this workspace development dependencies before building')
+if (fs.lstatSync(dependencies, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('node_modules must be a local directory')
+const inputs = {
+  '@deepseek-ai/cordis': 'vendor/cordis',
+  '@deepseek-ai/dsh-client-ui-chat': 'packages/client/ui-chat',
+  '@deepseek-ai/dsh-client-ui-conversation': 'packages/client/ui-conversation',
+  '@deepseek-ai/dsh-client-ui-renderer': 'packages/client/ui-renderer',
+  '@deepseek-ai/dsh-client-ui-slots': 'packages/client/ui-slots',
+  '@types/node': 'node_modules/@types/node',
+  '@types/react': 'packages/client/ui-chat/node_modules/@types/react',
+  react: 'packages/client/ui-chat/node_modules/react',
+}
+for (const [name, relative] of Object.entries(inputs)) link(name, path.join(checkout, relative))
+const toolRoot = process.env.DSH_BUILD_TOOLS ?? dependencies
+function tool(name, version, entry) {
+  const directory = path.join(toolRoot, name)
+  const actual = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8')).version
+  if (actual !== version) throw new Error(`${name}: expected ${version}, found ${actual}`)
+  if (toolRoot !== dependencies) link(name, directory)
+  return path.join(directory, entry)
+}
+const compiler = tool('typescript', '5.9.3', 'bin/tsc')
+const bundler = tool('tsdown', '0.22.14', 'dist/run.mjs')
 function run(script, args) {
   const result = spawnSync(process.execPath, [script, ...args], { cwd: packageDir, stdio: 'inherit' })
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
 }
-if (!check) fs.rmSync(path.join(packageDir, 'lib'), { recursive: true, force: true })
 run(compiler, ['-p', 'tsconfig.json', ...(check ? ['--noEmit'] : [])])
-if (fs.existsSync(path.join(packageDir, 'tsdown.host.config.ts')) && !check) {
-  run(path.join(dependencies, 'tsdown/dist/run.mjs'), ['--config', 'tsdown.host.config.ts'])
-}
-if (fs.existsSync(path.join(packageDir, 'tsconfig.client.json'))) {
-  run(compiler, ['-p', 'tsconfig.client.json', ...(check ? ['--noEmit'] : manifest.name.endsWith('/dsh-agent-games') ? [] : ['--emitDeclarationOnly'])])
-  if (!check) run(path.join(dependencies, 'tsdown/dist/run.mjs'), ['--config', fs.existsSync(path.join(packageDir, 'tsdown.client.config.ts')) ? 'tsdown.client.config.ts' : 'tsdown.config.ts'])
-}
+run(compiler, ['-p', 'tsconfig.client.json', ...(check ? ['--noEmit'] : ['--emitDeclarationOnly'])])
+if (!check) run(bundler, ['--config', 'tsdown.config.ts'])
 console.log(`${manifest.name}: ${check ? 'typecheck' : 'build'} complete`)

@@ -32,26 +32,27 @@ RECORDED_OWNED=""
 if [ -f "$STATE_FILE" ]; then
   RECORDED_SHA="$(sed -n 's/^patch_sha256=//p' "$STATE_FILE")"
   RECORDED_OWNED="$(sed -n 's/^patch_applied_by_setup=//p' "$STATE_FILE")"
+  if [ "$RECORDED_SHA" != "$PATCH_SHA" ]; then
+    echo "setup: receipt belongs to another patch; reconcile ownership before installation" >&2
+    exit 1
+  fi
 fi
 PATCH_APPLIED_BY_SETUP=false
 
-verify_source_markers() {
-  local needle='@meta-intent:begin dsh-reply-model-hint'
-  local paths=(
-    packages/client/ui-chat/src/client/contract/slots.ts
-    packages/client/ui-chat/src/client/chat/register-node-renderers.ts
-    packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx
-  )
-  for path in "${paths[@]}"; do
-    if ! grep -Fq "$needle" "$CHECKOUT/$path"; then
-      echo "setup: ownership marker missing from $path" >&2
-      return 1
-    fi
-  done
+write_receipt() {
+  local complete="$1"
+  {
+    echo "patch_sha256=$PATCH_SHA"
+    echo "patch_applied_by_setup=$PATCH_APPLIED_BY_SETUP"
+    echo "host_head=$(git -C "$CHECKOUT" rev-parse HEAD)"
+    echo "source_target=c291e7961a515f6d7af9304e7fd1d257929aef26"
+    echo "ownership_schema=exact-git-patch/1"
+    echo "install_complete=$complete"
+  } > "$STATE_FILE"
 }
 
 echo "checking tracked harness patch against $CHECKOUT..."
-if git -C "$CHECKOUT" apply --unidiff-zero --check --reverse "$PATCH" 2>/dev/null; then
+if git -C "$CHECKOUT" apply --check --reverse "$PATCH" 2>/dev/null; then
   if [ "$RECORDED_SHA" = "$PATCH_SHA" ] && [ "$RECORDED_OWNED" = "true" ]; then
     PATCH_APPLIED_BY_SETUP=true
     echo "harness patch already applied by an earlier run of this exact setup"
@@ -59,10 +60,10 @@ if git -C "$CHECKOUT" apply --unidiff-zero --check --reverse "$PATCH" 2>/dev/nul
     echo "harness patch already present; preserving ownership"
     PATCH_APPLIED_BY_SETUP=false
   fi
-elif git -C "$CHECKOUT" apply --unidiff-zero --check "$PATCH"; then
+elif git -C "$CHECKOUT" apply --check "$PATCH"; then
   if [ "$MODE" = --check ]; then echo "setup: Host patch is applicable; no changes made"; exit 0; fi
   echo "applying harness patch..."
-  git -C "$CHECKOUT" apply --unidiff-zero "$PATCH"
+  git -C "$CHECKOUT" apply "$PATCH"
   PATCH_APPLIED_BY_SETUP=true
 else
   echo "setup: neither the patch nor its exact reverse applies" >&2
@@ -70,27 +71,18 @@ else
   exit 1
 fi
 
-verify_source_markers
+git -C "$CHECKOUT" apply --check --reverse "$PATCH"
 if [ "$MODE" = --check ]; then echo "setup: Host patch is present; no changes made"; exit 0; fi
 
-{
-  echo "patch_sha256=$PATCH_SHA"
-  echo "patch_applied_by_setup=$PATCH_APPLIED_BY_SETUP"
-  echo "host_head=$(git -C "$CHECKOUT" rev-parse HEAD)"
-  echo "marker_schema=meta-intent-source-region/0.1"
-  echo "regions=ui-chat.turn-stats"
-} > "$STATE_FILE"
+write_receipt false
 
-echo "regenerating shared client catalogs..."
-(cd "$CHECKOUT" && node --import tsx/esm scripts/gen-client-catalog.ts)
-
-echo "rebuilding Host ui-chat + web frontend..."
-(cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --config packages/client/ui-chat/tsdown.config.ts)
-(cd "$CHECKOUT/apps/web" && node ./node_modules/vite/bin/vite.js build)
+echo "rebuilding Host ui-chat declarations and bundle..."
+node "$REPO_DIR/scripts/build-host.mjs"
 
 echo "building dsh-reply-model-hint..."
 DSH_CHECKOUT="$CHECKOUT" node "$REPO_DIR/scripts/build.mjs"
 
 node "$REPO_DIR/scripts/profile.mjs" setup --install
+write_receipt true
 
 echo "setup complete; activation requires a separate authorized restart."
