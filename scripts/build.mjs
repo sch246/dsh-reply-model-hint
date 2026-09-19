@@ -16,12 +16,7 @@ if (!checkout || !path.isAbsolute(checkout) || !fs.existsSync(path.join(checkout
 for (const file of manifest.files) {
   if (!file.startsWith('lib') && !fs.existsSync(path.join(packageDir, file))) throw new Error(`Missing package input: ${file}`)
 }
-if (!fs.existsSync(path.join(packageDir, 'tsconfig.json'))) {
-  console.log(`${manifest.name}: Bundle and patch inputs verified; no compiled runtime`)
-  process.exit(0)
-}
-
-function link(name, target, parent = path.join(root, 'node_modules')) {
+function link(name, target, parent = path.join(packageDir, 'node_modules')) {
   if (!fs.existsSync(target)) throw new Error(`Missing build dependency: ${target}`)
   const destination = path.join(parent, name)
   fs.mkdirSync(path.dirname(destination), { recursive: true })
@@ -36,23 +31,27 @@ function link(name, target, parent = path.join(root, 'node_modules')) {
 }
 const dependencies = path.join(root, 'node_modules')
 if (fs.lstatSync(dependencies, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('node_modules must be a local directory')
+if (fs.lstatSync(path.join(packageDir, 'node_modules'), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('Package node_modules must be a local directory')
 const inputs = {
   '@deepseek-ai/cordis': 'vendor/cordis',
   '@deepseek-ai/dsh-client-ui-chat': 'packages/client/ui-chat',
   '@deepseek-ai/dsh-client-ui-conversation': 'packages/client/ui-conversation',
   '@deepseek-ai/dsh-client-ui-renderer': 'packages/client/ui-renderer',
   '@deepseek-ai/dsh-client-ui-slots': 'packages/client/ui-slots',
-  '@types/node': 'node_modules/@types/node',
-  '@types/react': 'packages/client/ui-chat/node_modules/@types/react',
-  react: 'packages/client/ui-chat/node_modules/react',
 }
-for (const [name, relative] of Object.entries(inputs)) link(name, path.join(checkout, relative))
+for (const name of Object.keys(manifest.peerDependencies)) {
+  if (name === 'react') continue
+  const relative = inputs[name]
+  if (!relative) throw new Error(`No selected Host build input for ${name}`)
+  link(name, path.join(checkout, relative))
+}
 const toolRoot = process.env.DSH_BUILD_TOOLS ?? dependencies
+if (!path.isAbsolute(toolRoot)) throw new Error('DSH_BUILD_TOOLS must be absolute')
 function tool(name, version, entry) {
   const directory = path.join(toolRoot, name)
   const actual = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8')).version
   if (actual !== version) throw new Error(`${name}: expected ${version}, found ${actual}`)
-  if (toolRoot !== dependencies) link(name, directory)
+  if (toolRoot !== dependencies) link(name, directory, dependencies)
   return path.join(directory, entry)
 }
 const compiler = tool('typescript', '5.9.3', 'bin/tsc')

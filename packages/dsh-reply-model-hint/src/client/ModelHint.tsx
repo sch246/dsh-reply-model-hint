@@ -10,7 +10,7 @@ type ModelHintProps = PropsRuntime<'conversation.chat.turn-stats'>
  * Visible text is the model id; provider rides the hover title.
  */
 export const ModelHint = memo(function ModelHint({ closing }: ModelHintProps) {
-  const replyModel = closing.provenance
+  const replyModel = closing.providerMetadata
   if (replyModel === undefined) return null
   return (
     <span

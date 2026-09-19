@@ -40,12 +40,15 @@ function inspect() {
     try { lockedResolution = fs.realpathSync(path.resolve(directory, lockEntry.version.slice(5))) } catch (error) { if (error.code !== 'ENOENT') throw error }
   }
   let resolved
-  try { resolved = fs.realpathSync(path.join(directory, 'node_modules', manifest.name)) } catch (error) { if (error.code !== 'ENOENT') throw error }
+  const installed = path.join(directory, 'node_modules', manifest.name)
+  const entry = fs.lstatSync(installed, { throwIfNoEntry: false })
+  try { resolved = fs.realpathSync(installed) } catch (error) { if (error.code !== 'ENOENT') throw error }
   const bundleCount = bundles.filter(name => name === manifest.name).length
   const lockMatches = typeof specifier === 'string' && lockEntry?.specifier === specifier
     && lockedResolution !== undefined && lockedResolution === resolved
-  const status = specifier === undefined && lockEntry === undefined && lockError === undefined
-    && resolved === undefined && bundleCount === 0 ? 'absent'
+  const absent = specifier === undefined && lockEntry === undefined && lockError === undefined && bundleCount === 0
+  const residualEntry = absent && entry !== undefined
+  const status = absent ? 'absent'
     : lockMatches && resolved === fs.realpathSync(packageDir) && bundleCount === 1 ? 'installed'
       : 'inconsistent'
   const result = {
@@ -55,6 +58,10 @@ function inspect() {
     bundleCount,
     lockSpecifier: lockEntry?.specifier ?? null, lockVersion: lockEntry?.version ?? null,
     lockMatches, lockError: lockError ?? null,
+    residualEntry,
+    warnings: residualEntry ? [resolved === undefined
+      ? 'Profile membership is absent, but an unreferenced broken node_modules entry remains'
+      : 'Profile membership is absent, but an unreferenced node_modules entry remains resolvable'] : [],
   }
   console.log(JSON.stringify(result, null, 2))
   return result
@@ -64,6 +71,7 @@ if (mutate) {
   const cli = path.join(checkout, 'apps/cli/lib/bin.js')
   if (!fs.existsSync(cli)) throw new Error('Build the selected Host CLI before profile transactions')
   if (operation === 'setup' && manifest.main && !fs.existsSync(path.join(packageDir, manifest.main))) throw new Error('Run the plugin build before setup --install')
+  if (operation === 'setup' && !fs.existsSync(path.join(packageDir, manifest.exports['./client'].default))) throw new Error('Build the plugin browser bundle before setup --install')
   const result = spawnSync(process.execPath, [cli, 'plugin', '--profile', profile,
     operation === 'setup' ? 'add' : 'remove', operation === 'setup' ? packageDir : manifest.name], {
     cwd: checkout, stdio: 'inherit', env: process.env,
