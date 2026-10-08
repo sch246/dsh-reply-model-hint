@@ -4,26 +4,25 @@
  * Adds a model pill before the shipped usage/time triggers on each completed
  * turn's IconActions row:
  *
- * - registers a state-only Conversation Definition that publishes the closing
- *   assistant message's provider/model as turn-scoped `reply-model` data;
  * - registers a `conversation.chat.turn-stats` list entry that renders that
- *   value as a muted pill (Host patch seats this slot before 用量/用时).
+ *   closing message's recorded providerMetadata as a muted pill before usage/time.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
-import type {} from './contract'
-import { ModelHint } from './ModelHint'
-import { replyModelDefinition } from './reply-model'
-import { HINT_CSS } from './hint.css'
+import { ModelHint } from './ModelHint.tsx'
+import { HINT_CSS } from './hint.css.ts'
 
-/** Required services: renderer-owned slots and the Conversation registry. */
-export const inject = ['slots', 'uiConversation']
+/** Required service: the renderer-owned slot registry. */
+export const inject = ['slots']
 
+/**
+ * Register the closing-message pill and its removable stylesheet.
+ * @param ctx - browser plugin context.
+ */
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => {
-    const offDefinition = ctx.uiConversation.events.register(replyModelDefinition)
     const style = document.createElement('style')
     style.dataset.pluginCss = '@dsh-external/dsh-reply-model-hint'
     style.textContent = HINT_CSS
@@ -36,7 +35,6 @@ export function apply(ctx: ClientContext): void {
     return () => {
       offHint()
       style.remove()
-      offDefinition()
     }
-  }, 'reply-model-hint: definition + turn-stats + styles')
+  }, 'reply-model-hint: turn-stats + styles')
 }

@@ -1,7 +1,7 @@
 {
   "name": "@dsh-external/dsh-reply-model-hint",
-  "version": "0.1.0",
-  "description": "DSH Web client plugin: a small model hint under each completed reply, read from the assistant message provenance.",
+  "version": "0.1.1",
+  "description": "DSH Web client plugin: a small model hint under each completed reply, read from the assistant's recorded provider and model.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sch246/dsh-reply-model-hint.git"
@@ -29,12 +29,16 @@
     "lib",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE",
-    "patches"
+    "LICENSE"
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.0-rc <5"
+    "@deepseek-ai/cordis": "4.0.5-alpha.1",
+    "@deepseek-ai/dsh-client-ui-chat": "0.2.1-alpha.1",
+    "@deepseek-ai/dsh-client-ui-conversation": "0.2.1-alpha.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.2.1-alpha.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.2.1-alpha.1",
+    "react": "^18.2.0"
   },
   "dsh": {
     "bundle": {
