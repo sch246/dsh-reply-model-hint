@@ -1,6 +1,6 @@
 # dsh-reply-model-hint intent
 
-Status: independent intent and maintenance map. The candidate target is DeepSeek Harness `dsh-v0.2.1-alpha.1` with the integrated turn-statistics slot; current deployment and semantic acceptance are not established here.
+Status: independent intent and maintenance map. The candidate target is DeepSeek Harness `0.2.1-rc.2` with the local integrated turn-statistics slot; current deployment and semantic acceptance are not established here.
 
 ## Map entry
 
@@ -24,7 +24,7 @@ The pill must read as part of that stock stats cluster — same visual weight, h
 
 ## Sources, ownership and data
 
-The selected source baseline is `dsh-v0.2.1-alpha.1` (`5badb15009ae1756c3afe0ae0cef1faafc290ccc`). The selected Host must also supply `conversation.chat.turn-stats` inside the stock statistics row, immediately before usage/time. Its `closing` Assistant must expose recorded `providerMetadata`, derived from durable `assistant/message.source`, rather than billed-attempt routes or the current composer selection. The npm version alone does not establish that integrated support.
+The selected source is a Harness `0.2.1-rc.2` checkout with local extensions at `94331e0d6ae81cd60ccb80ee7e45ba8a4268f863`. The selected Host must also supply `conversation.chat.turn-stats` inside the stock statistics row, immediately before usage/time. Its `closing` Assistant must expose recorded `providerMetadata`, derived from durable `assistant/message.source`, rather than billed-attempt routes or the current composer selection. The npm version alone does not establish that integrated support.
 
 The [browser entry](../../packages/dsh-reply-model-hint/src/client/index.ts) registers one `reply-model` list entry and its disposable stylesheet. [ModelHint](../../packages/dsh-reply-model-hint/src/client/ModelHint.tsx) reads only `closing.providerMetadata`; absent metadata renders no pill. The plugin owns no Conversation Definition, session projection, SlotMap compatibility declaration or runtime data store. The Host owns message selection, shared slot declaration and placement. This repository carries no Host patch or Host build command.
 
